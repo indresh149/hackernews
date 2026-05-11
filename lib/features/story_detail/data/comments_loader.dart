@@ -6,16 +6,20 @@ import '../domain/comment_node.dart';
 /// render content as it arrives — rather than waiting for the entire tree
 /// to load before showing any nesting.
 ///
-/// Strategy:
-///   1. Parallel-fetch every top-level comment. Emit them all (flat).
-///   2. For each top-level comment in order, expand its full subtree
-///      depth-first, then emit the tree with that subtree inserted in
-///      place. The user sees the page fill in top-to-bottom with proper
-///      nesting from the start.
+/// Strategy: **one full subtree per emission, appended in rank order.**
 ///
-/// Why depth-first per subtree (rather than BFS by global level): it keeps
-/// the visible list in stable pre-order. Each emission only **appends** new
-/// rows below the cursor, so the user's scroll position never shifts.
+///   1. Parallel-fetch every top-level comment up front (one round-trip).
+///   2. For each top-level in HN's ranking order:
+///        a. Depth-first expand its entire subtree (kids, grandkids, …)
+///           up to `_maxDepth`.
+///        b. Append the top-level + its subtree to the result.
+///        c. Emit a snapshot.
+///
+/// Why no separate "flat top-level first" emission: that produced a jarring
+/// rearrangement when subtrees inserted themselves under each parent. With
+/// this strategy every comment that appears on screen is already in its
+/// final, fully-threaded form. Each emission strictly **appends** to the
+/// bottom — content above it never moves, so scroll position stays stable.
 class CommentsLoader {
   CommentsLoader(this._repo);
 
@@ -27,43 +31,34 @@ class CommentsLoader {
   Stream<List<CommentNode>> streamTree(List<int> rootIds) async* {
     if (rootIds.isEmpty) return;
 
-    final result = <CommentNode>[];
-
-    // Phase 1: top-level. One parallel batch.
+    // Pre-fetch all top-level comments in parallel up front — we need them
+    // anyway and fetching them concurrently saves N-1 round-trips.
     final tops = await Future.wait(
       rootIds.map((id) => _repo.fetchItem(id).catchError((Object _) => null)),
     );
-    for (var i = 0; i < tops.length; i++) {
-      final s = tops[i];
-      if (s == null || s.deleted || s.dead) continue;
-      result.add(CommentNode(story: s, depth: 0, path: <int>[i]));
-    }
-    yield List<CommentNode>.unmodifiable(result);
 
-    // Phase 2: depth-first per top-level, emit after each one. The visible
-    // list grows downward — no rearranging.
+    final result = <CommentNode>[];
+
     for (var topIdx = 0; topIdx < tops.length; topIdx++) {
       final top = tops[topIdx];
-      if (top == null || top.deleted || top.dead || top.kids.isEmpty) {
-        continue;
+      if (top == null || top.deleted || top.dead) continue;
+
+      // Append the top-level row.
+      result.add(CommentNode(story: top, depth: 0, path: <int>[topIdx]));
+
+      // Then expand its full subtree depth-first and append it inline so
+      // it shows fully threaded the moment it becomes visible.
+      if (top.kids.isNotEmpty) {
+        final subtree = <CommentNode>[];
+        await _expand(
+          top.kids,
+          depth: 1,
+          prefix: <int>[topIdx],
+          out: subtree,
+        );
+        result.addAll(subtree);
       }
 
-      final subtree = <CommentNode>[];
-      await _expand(
-        top.kids,
-        depth: 1,
-        prefix: <int>[topIdx],
-        out: subtree,
-      );
-      if (subtree.isEmpty) continue;
-
-      // Re-find the top's position because earlier insertions may have
-      // shifted indices.
-      final pos = result.indexWhere(
-        (n) => n.depth == 0 && n.path.length == 1 && n.path[0] == topIdx,
-      );
-      if (pos == -1) continue;
-      result.insertAll(pos + 1, subtree);
       yield List<CommentNode>.unmodifiable(result);
     }
   }

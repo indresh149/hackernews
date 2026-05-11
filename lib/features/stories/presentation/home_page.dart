@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/launch_url.dart';
@@ -105,7 +106,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           const SizedBox(width: 4),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48),
+          preferredSize: Size.fromHeight(64.h),
           child: Container(
             color: Theme.of(context).scaffoldBackgroundColor,
             child: CategoryTabBar(
