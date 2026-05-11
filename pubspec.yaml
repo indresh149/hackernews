@@ -1,0 +1,47 @@
+name: hackernews
+description: "A production-quality Hacker News reader built with Flutter."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+
+  # State management
+  flutter_riverpod: ^2.6.1
+
+  # Routing
+  go_router: ^14.6.2
+
+  # Networking
+  http: ^1.2.2
+
+  # Persistence
+  shared_preferences: ^2.3.3
+
+  # External actions
+  url_launcher: ^6.3.1
+  share_plus: ^10.1.2
+
+  # UI helpers
+  shimmer: ^3.0.0
+  cached_network_image: ^3.4.1
+  google_fonts: ^6.2.1
+
+  # Formatting & parsing
+  intl: ^0.19.0
+  html_unescape: ^2.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  mocktail: ^1.0.4
+
+flutter:
+  uses-material-design: true
