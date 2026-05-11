@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Personal study notes — not for distribution
+HOW_IT_WORKS.md
